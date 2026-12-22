@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+    <!-- Never killed by Doze / app standby. -->
+    <allow-in-power-save package="app.dynamiccloud" />
+    <!-- SmartspaceManager (Google "At a Glance" weather) is a @SystemApi. -->
+    <hidden-api-whitelisted-app package="app.dynamiccloud" />
+</config>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every privileged permission the APK requests MUST be listed here: with
+     ro.control_privapp_permissions=enforce a missing one stops system_server from booting. -->
+<permissions>
+    <privapp-permissions package="app.dynamiccloud">
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.ACCESS_SMARTSPACE" />
+        <permission name="android.permission.BIND_APPWIDGET" />
+        <permission name="android.permission.DUMP" />
+        <permission name="android.permission.STATUS_BAR" />
+        <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
+    </privapp-permissions>
+</permissions>

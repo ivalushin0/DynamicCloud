@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dynamic Cloud</string>
+    <string name="settings_summary">Капсула, уведомления, Live Updates</string>
+    <string name="accessibility_summary">Рисует капсулу Dynamic Cloud поверх интерфейса</string>
+    <string name="accessibility_description">Dynamic Cloud использует службу специальных возможностей только для того, чтобы показывать капсулу поверх системного интерфейса, узнавать, какое приложение сейчас на экране, и выполнять действия «назад», «домой», «скриншот», «заблокировать». Никакие данные не собираются и не передаются.</string>
+</resources>
