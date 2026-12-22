@@ -54,3 +54,21 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(rel, data)
     z.write(apk, "system/priv-app/DynamicCloud/DynamicCloud.apk")
 print(out)
+
+if variant == "release":
+    import json
+    update_json = root / "update.json"
+    update_json.write_text(
+        json.dumps(
+            {
+                "version": f"v{version}",
+                "versionCode": int(code),
+                "zipUrl": f"https://github.com/ivalushin0/DynamicCloud/releases/download/v{version}/DynamicCloud-{version}-ksu.zip",
+                "changelog": "https://raw.githubusercontent.com/ivalushin0/DynamicCloud/main/CHANGELOG.md",
+            },
+            indent=2,
+            ensure_ascii=False,
+        ) + "\n",
+        encoding="utf-8",
+    )
+    print("updated:", update_json)

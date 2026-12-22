@@ -2,5 +2,6 @@ id=dynamiccloud
 name=Dynamic Cloud
 version=@VERSION@
 versionCode=@VERSION_CODE@
-author=ivalu
+author=ivalushin0
 description=Капсула Dynamic Cloud как системное приложение: настройки внутри Android, замена всплывающих уведомлений, погода Google, Live Updates.
+updateJson=https://raw.githubusercontent.com/ivalushin0/DynamicCloud/main/update.json
