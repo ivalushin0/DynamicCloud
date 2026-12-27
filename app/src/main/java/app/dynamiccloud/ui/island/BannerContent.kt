@@ -2,7 +2,9 @@ package app.dynamiccloud.ui.island
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -29,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,10 +60,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,21 +88,20 @@ fun BannerContent(n: NotificationLive, expanded: Boolean, replying: Boolean, gap
     val settings by Island.settings.state.collectAsState()
     val scope = rememberCoroutineScope()
     val dragX = remember(n.key) { Animatable(0f) }
+    val bodyText = n.messages.lastOrNull()?.second ?: n.text
+    val canExpand = n.messages.size > 1 || n.picture != null || n.actions.isNotEmpty() || n.smartReplies.isNotEmpty() ||
+        bodyText.length > 72 || bodyText.contains('\n')
 
     Column(
         Modifier
             .width(width)
             .offset { IntOffset(dragX.value.roundToInt(), 0) }
-            .pointerInput(n.key, expanded) {
+            .pointerInput(n.key) {
                 detectTapGestures(
                     onTap = {
-                        if (!expanded) {
-                            Island.actions.haptic()
-                            hub.setBannerExpanded(true)
-                        } else {
-                            if (!Island.actions.send(n.contentIntent)) Island.actions.launchApp(n.pkg)
-                            hub.removeBanner(n.key)
-                        }
+                        Island.actions.haptic()
+                        if (!Island.actions.send(n.contentIntent)) Island.actions.launchApp(n.pkg)
+                        hub.removeBanner(n.key)
                     },
                     onLongPress = { copyUseful(context, n) },
                 )
@@ -116,12 +122,15 @@ fun BannerContent(n: NotificationLive, expanded: Boolean, replying: Boolean, gap
                     onHorizontalDrag = { _, d -> scope.launch { dragX.snapTo(dragX.value + d) } },
                 )
             }
-            .pointerInput(n.key, expanded) {
+            .pointerInput(n.key, expanded, canExpand) {
                 val threshold = 40.dp.toPx()
                 var total = 0f
                 detectVerticalDragGestures(
                     onDragStart = { total = 0f },
-                    onDragEnd = { if (total < -threshold) hub.clearBanners() else if (total > threshold && !expanded) hub.setBannerExpanded(true) },
+                    onDragEnd = {
+                        if (total < -threshold) hub.clearBanners()
+                        else if (total > threshold && canExpand && !expanded) hub.setBannerExpanded(true)
+                    },
                     onVerticalDrag = { _, d -> total += d },
                 )
             },
@@ -139,18 +148,51 @@ fun BannerContent(n: NotificationLive, expanded: Boolean, replying: Boolean, gap
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(n.appName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        if (canExpand) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .clickable {
+                                        Island.actions.haptic()
+                                        hub.setBannerExpanded(!expanded)
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    if (expanded) "Свернуть" else "Развернуть",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(2.dp))
                     if (expanded && n.messages.size > 1) {
-                        n.messages.forEach { (sender, text) ->
-                            Text(
-                                if (sender.isNotEmpty() && sender != n.title) "$sender: $text" else text,
-                                color = Color(0xFFDADCE0), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            n.messages.forEach { (sender, text) ->
+                                Text(
+                                    buildAnnotatedString {
+                                        if (sender.isNotEmpty() && sender != n.title) {
+                                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) {
+                                                append("$sender: ")
+                                            }
+                                        }
+                                        append(text)
+                                    },
+                                    color = Color(0xFFDADCE0),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     } else {
                         Text(
-                            n.messages.lastOrNull()?.second ?: n.text,
+                            bodyText,
                             color = Color(0xFFDADCE0),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = if (expanded) settings.maxLines else 2,
@@ -259,10 +301,20 @@ private fun SmartReplies(n: NotificationLive) {
     val action = n.actions.firstOrNull { it.remoteInput != null } ?: return
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(n.smartReplies) { reply ->
-            Chip(reply, Color.White) {
-                NotifService.reply(action, reply)
-                Island.actions.haptic(strong = true)
-                Island.hub.removeBanner(n.key)
+            Surface(
+                onClick = {
+                    NotifService.reply(action, reply)
+                    Island.actions.haptic(strong = true)
+                    Island.hub.removeBanner(n.key)
+                },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                modifier = Modifier.heightIn(min = 38.dp),
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(reply, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
             }
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -313,7 +314,7 @@ fun <T> ChoiceRow(title: String, value: T, options: List<Pair<T, String>>, onCha
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     options.forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onChange(v); open = false }.padding(vertical = 4.dp),
@@ -402,7 +403,9 @@ fun AppPickerDialog(title: String, selected: Set<String>, max: Int = Int.MAX_VAL
                 Spacer(Modifier.height(8.dp))
                 val list = apps
                 if (list == null) {
-                    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { Text("Загрузка…") }
+                    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                    }
                 } else {
                     val shown = list.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
                         .sortedByDescending { it.pkg in picked }

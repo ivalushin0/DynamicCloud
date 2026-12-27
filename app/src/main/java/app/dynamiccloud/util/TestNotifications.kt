@@ -145,7 +145,7 @@ object TestNotifications {
     }
 
     /** Ongoing phone call test scenario. */
-    fun call(context: Context) {
+    fun call(context: Context, dialing: Boolean = false) {
         val nm = channel(context)
         val end = PendingIntent.getBroadcast(
             context, 8, Intent(context, TestTrigger::class.java).putExtra("run", "callstop"),
@@ -154,16 +154,36 @@ object TestNotifications {
         val n = Notification.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_settings_entry)
             .setContentTitle("Анна")
-            .setContentText("Мобильный · HD")
+            .setContentText(if (dialing) "Вызов…" else "Мобильный · HD")
             .setCategory(Notification.CATEGORY_CALL)
-            .setUsesChronometer(true)
-            .setWhen(System.currentTimeMillis() - 94_000)
+            .setUsesChronometer(!dialing)
+            .apply { if (!dialing) setWhen(System.currentTimeMillis() - 94_000) }
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Микрофон", end).build())
             .addAction(Notification.Action.Builder(null, "Динамик", end).build())
             .addAction(Notification.Action.Builder(null, "Завершить", end).build())
             .build()
         nm.notify(TAG, 7, n)
+    }
+
+    /** Ringing alarm test scenario (mirrors Google Clock's notification payload). */
+    fun alarm(context: Context) {
+        val nm = channel(context)
+        val dismiss = PendingIntent.getBroadcast(
+            context, 10, Intent(context, TestTrigger::class.java).putExtra("run", "alarmstop"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = Notification.Builder(context, CHANNEL_ONGOING)
+            .setSmallIcon(R.drawable.ic_settings_entry)
+            .setContentTitle("Будильник")
+            .setContentText("пт 08:50 • Чтобы выключить, нажмите на кнопку")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setFullScreenIntent(dismiss, false)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Отложить", dismiss).build())
+            .addAction(Notification.Action.Builder(null, "Выключить", dismiss).build())
+            .build()
+        nm.notify(TAG, 9, n)
     }
 
     /** Turn-by-turn navigation test scenario (Google Maps style). */
@@ -213,8 +233,32 @@ class TestTrigger : BroadcastReceiver() {
             "code" -> TestNotifications.code(ctx)
             "record" -> TestNotifications.recording(ctx)
             "recordstop" -> TestNotifications.cancel(ctx, 6)
-            "call" -> TestNotifications.call(ctx)
+            "call" -> TestNotifications.call(ctx, dialing = false)
+            "calldial" -> TestNotifications.call(ctx, dialing = true)
             "callstop" -> TestNotifications.cancel(ctx, 7)
+            "alarm" -> {
+                val stop = PendingIntent.getBroadcast(
+                    ctx, 10, Intent(ctx, TestTrigger::class.java).putExtra("run", "alarmstop"),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val live = app.dynamiccloud.core.TimerLive(
+                    key = "dc_test_alarm",
+                    pkg = "com.google.android.deskclock",
+                    title = "Будильник",
+                    base = System.currentTimeMillis(),
+                    countDown = false,
+                    running = false,
+                    text = "пт 08:50 • Чтобы выключить, нажмите на кнопку",
+                    actions = listOf(
+                        app.dynamiccloud.core.NotifAction("Отложить", stop, null),
+                        app.dynamiccloud.core.NotifAction("Выключить", stop, null),
+                    ),
+                    contentIntent = null,
+                    ringing = true,
+                )
+                app.dynamiccloud.Island.hub.put(live)
+            }
+            "alarmstop" -> app.dynamiccloud.Island.hub.remove("dc_test_alarm")
             "nav" -> TestNotifications.navigation(ctx)
             "navstop" -> TestNotifications.cancel(ctx, 8)
             "ridestop" -> TestNotifications.cancel(ctx, 3)

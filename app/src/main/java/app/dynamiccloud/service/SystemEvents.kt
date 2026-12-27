@@ -49,16 +49,27 @@ class SystemEvents(private val context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val cameraManager = context.getSystemService(CameraManager::class.java)
     private val activeCameras = mutableSetOf<String>()
+    private var privacyJob: Job? = null
 
     private val cameraCallback = object : CameraManager.AvailabilityCallback() {
         override fun onCameraUnavailable(cameraId: String) {
-            if (!settings.dynPrivacy || Island.actions.torchOn) return
+            if (!settings.dynPrivacy || Island.actions.torchOn || hub.state.value.env.locked || "flashlight" in hub.state.value.lives) return
             activeCameras += cameraId
-            hub.put(PrivacyLive(camera = true))
+            privacyJob?.cancel()
+            privacyJob = Island.scope.launch {
+                delay(250)
+                if (activeCameras.isNotEmpty() && settings.dynPrivacy && !Island.actions.torchOn && !hub.state.value.env.locked) {
+                    hub.put(PrivacyLive(camera = true))
+                }
+            }
         }
         override fun onCameraAvailable(cameraId: String) {
             activeCameras -= cameraId
-            if (activeCameras.isEmpty()) hub.remove("privacy")
+            if (activeCameras.isEmpty()) {
+                privacyJob?.cancel()
+                privacyJob = null
+                hub.remove("privacy")
+            }
         }
     }
 
@@ -186,6 +197,8 @@ class SystemEvents(private val context: Context) {
     fun stop() {
         unlockJob?.cancel()
         unlockJob = null
+        privacyJob?.cancel()
+        privacyJob = null
         watchLevel(false)
         main.removeCallbacksAndMessages(null)
         runCatching { context.unregisterReceiver(receiver) }

@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -228,8 +230,15 @@ fun CardsScreen(back: () -> Unit) {
         )
         Section {
             s.cards.forEachIndexed { i, card ->
+                val configurable = card !is CardConfig.Weather && card !is CardConfig.NextAlarm
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { NavRow(card.title(), card.summary()) { editing = card.id } }
+                    Column(Modifier.weight(1f)) {
+                        if (configurable) {
+                            NavRow(card.title(), card.summary()) { editing = card.id }
+                        } else {
+                            InfoRow(card.title(), card.summary())
+                        }
+                    }
                     IconButton(onClick = { move(i, -1) }, enabled = i > 0) { Icon(Icons.Rounded.KeyboardArrowUp, "Выше") }
                     IconButton(onClick = { move(i, 1) }, enabled = i < s.cards.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, "Ниже") }
                     IconButton(onClick = {
@@ -255,7 +264,11 @@ fun CardsScreen(back: () -> Unit) {
                         CardConfig.Slider(id, SliderKind.BRIGHTNESS, SliderToggle.AUTO_BRIGHTNESS), CardConfig.Barcode(id),
                         CardConfig.Weather(id), CardConfig.Toggles(id), CardConfig.NextAlarm(id), CardConfig.Widget(id),
                     ).forEach { c ->
-                        TextButton(onClick = { editSettings { it.copy(cards = it.cards + c) }; adding = false; editing = c.id }, modifier = Modifier.fillMaxWidth()) { Text(c.title()) }
+                        TextButton(onClick = {
+                            editSettings { it.copy(cards = it.cards + c) }
+                            adding = false
+                            if (c !is CardConfig.Weather && c !is CardConfig.NextAlarm) editing = c.id
+                        }, modifier = Modifier.fillMaxWidth()) { Text(c.title()) }
                     }
                 }
             },
@@ -313,7 +326,7 @@ private fun CardEditor(card: CardConfig, close: () -> Unit) {
         onDismissRequest = close,
         title = { Text(card.title()) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (card) {
                     is CardConfig.QuickApps -> TextButton(onClick = { apps = true }) { Text("Выбрать приложения (до 6)") }
                     is CardConfig.Shortcuts -> {
@@ -342,7 +355,7 @@ private fun CardEditor(card: CardConfig, close: () -> Unit) {
                             replaceCard(card.copy(toggles = if (on) (card.toggles + t).take(6) else card.toggles - t))
                         }
                     }
-                    is CardConfig.Weather, is CardConfig.NextAlarm -> Text("Настраивать нечего")
+                    is CardConfig.Weather, is CardConfig.NextAlarm -> Text("Блок работает автоматически и не требует настройки")
                     is CardConfig.Widget -> WidgetPicker(card)
                 }
             }

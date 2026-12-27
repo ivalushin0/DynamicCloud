@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                     composable("events") { EventsScreen(back) }
                     composable("gestures") { GesturesScreen(back) }
                     composable("cards") { CardsScreen(back) }
+                    composable("diagnostics") { DiagnosticsScreen(back) }
                 }
             }
         }

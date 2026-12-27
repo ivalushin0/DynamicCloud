@@ -206,6 +206,13 @@ class IslandHub(private val scope: CoroutineScope, private val settings: Setting
         }
     }
 
+    /** Dismisses a temporary event pill immediately (e.g. swipe up). */
+    fun clearEvent() {
+        eventJob?.cancel()
+        eventJob = null
+        _state.update { it.copy(event = null) }
+    }
+
     fun glow(color: Int) {
         val id = ++glowSeq
         _state.update { it.copy(glow = Glow(color, id)) }
@@ -226,6 +233,9 @@ class IslandHub(private val scope: CoroutineScope, private val settings: Setting
     /** Any touch inside the expanded view calls this so it does not close under the finger. */
     fun scheduleExpandTimeout() {
         expandJob?.cancel()
+        val key = _state.value.expandedKey
+        // Keep a ringing alarm open until the user acts on it or dismisses it manually.
+        if ((_state.value.lives[key] as? TimerLive)?.ringing == true) return
         expandJob = scope.launch {
             delay(EXPANDED_IDLE_MS)
             collapse()

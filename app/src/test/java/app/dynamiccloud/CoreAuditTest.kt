@@ -11,6 +11,7 @@ import app.dynamiccloud.core.PlayerBackground
 import app.dynamiccloud.core.Settings
 import app.dynamiccloud.core.SettingsStore
 import app.dynamiccloud.core.defaultColor
+import app.dynamiccloud.ui.island.parseAlarmDisplay
 import app.dynamiccloud.util.compareVersions
 import app.dynamiccloud.util.formatDuration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +63,21 @@ class CoreAuditTest {
         val legacyGesture = json.decodeFromString<Settings>("""{"gestures":{"TAP":"OPEN_LAST_NOTIFICATION"}}""")
         @Suppress("DEPRECATION")
         assertEquals(GestureAction.OPEN_LAST_NOTIFICATION, legacyGesture.gestures[Gesture.TAP])
+    }
+
+    @Test
+    fun parseAlarmDisplayExtractsTimeAndDropsHelperText() {
+        val (primary1, sub1) = parseAlarmDisplay("пт 08:50 • Чтобы выключить, нажмите", "Будильник")
+        assertEquals("пт 08:50", primary1)
+        assertNull(sub1)
+
+        val (primary2, sub2) = parseAlarmDisplay("07:30 · Утренняя пробежка", "Будильник")
+        assertEquals("07:30", primary2)
+        assertEquals("Утренняя пробежка", sub2)
+
+        val (primary3, sub3) = parseAlarmDisplay("", "Будильник")
+        assertEquals("Будильник", primary3)
+        assertNull(sub3)
     }
 
     @Test

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalTaxi
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
@@ -66,6 +67,7 @@ import app.dynamiccloud.core.eventColor
 import app.dynamiccloud.service.IslandService
 import app.dynamiccloud.util.AppUpdater
 import app.dynamiccloud.util.UpdateState
+import app.dynamiccloud.util.compareVersions
 import app.dynamiccloud.util.currentAppVersion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,7 +96,7 @@ fun HomeScreen(nav: (String) -> Unit) {
         listOf(
             Triple("Служба спец. возможностей", "Рисует капсулу", IslandService.isEnabled(context)),
             Triple("Доступ к уведомлениям", "Уведомления, плеер, звонки, загрузки", NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)),
-            Triple("Без ограничений батареи", "Чтобы HyperOS не выгружала приложение", context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)),
+            Triple("Без ограничений батареи", "Чтобы система не выгружала капсулу в фоне", context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)),
             Triple("Изменение настроек", "Слайдер яркости, автояркость", AndroidSettings.System.canWrite(context)),
             Triple("Микрофон", "Визуализатор по реальному звуку (только вывод звука)", context.granted(Manifest.permission.RECORD_AUDIO)),
         )
@@ -148,10 +150,17 @@ fun HomeScreen(nav: (String) -> Unit) {
             NavRow("Жесты", "Тап, удержание, двойной тап, свайпы", Icons.Rounded.Gesture) { nav("gestures") }
             NavRow("Панель инструментов", "Двойной тап по капсуле: погода, приложения, переключатели", Icons.Rounded.ViewCarousel) { nav("cards") }
         }
-        Section("Обновление") {
+        Section("Система") {
             UpdateRow(system)
+            NavRow("Проверка капсулы", "Тестовые сценарии уведомлений, звонков и событий", Icons.Rounded.Science) { nav("diagnostics") }
         }
-        Section("Проверка капсулы") { TestButtons() }
+    }
+}
+
+@Composable
+fun DiagnosticsScreen(back: () -> Unit) {
+    ScreenScaffold("Проверка капсулы", back) {
+        Section("Тестовые сценарии") { TestButtons() }
     }
 }
 
@@ -169,6 +178,12 @@ private fun UpdateRow(system: Boolean) {
     val state by AppUpdater.state.collectAsState()
     val scope = rememberCoroutineScope()
     val ver = remember { currentAppVersion(context) }
+    androidx.compose.runtime.LaunchedEffect(ver) {
+        val st = AppUpdater.state.value
+        if (st is UpdateState.ReadyToInstall && compareVersions(st.release.version, ver) <= 0) {
+            AppUpdater.reset()
+        }
+    }
 
     val icon = when (state) {
         is UpdateState.UpToDate -> Icons.Rounded.CheckCircle

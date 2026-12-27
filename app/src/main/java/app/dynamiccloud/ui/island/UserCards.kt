@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.provider.Settings
 import android.widget.TextView
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +16,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Alarm
@@ -39,8 +43,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,10 +78,17 @@ import com.google.zxing.MultiFormatWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The tools panel opened from the idle capsule: every configured block stacked, no paging. */
+/** The tools panel opened from the idle capsule: scrollable Material 3 Expressive stack. */
 @Composable
 fun ToolsPanel(s: app.dynamiccloud.core.Settings) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         if (s.cards.isEmpty()) Hint("Панель пуста. Добавьте блоки в настройках → Панель инструментов")
         s.cards.forEach { card ->
             when (card) {
@@ -94,7 +107,23 @@ fun ToolsPanel(s: app.dynamiccloud.core.Settings) {
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(20.dp))
+    val context = LocalContext.current
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable {
+                Island.actions.haptic()
+                Island.actions.launchApp(context.packageName)
+                Island.hub.collapse()
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -106,7 +135,11 @@ fun QuickAppsCard(packages: List<String>) {
     }
     val context = LocalContext.current
     FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         maxItemsInEachRow = 6,
@@ -137,7 +170,11 @@ private fun ShortcutsCard(card: CardConfig.Shortcuts) {
     }
     val context = LocalContext.current
     FlowRow(
-        Modifier.fillMaxWidth().padding(14.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(14.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -174,14 +211,25 @@ private fun ShortcutsCard(card: CardConfig.Shortcuts) {
 private fun SliderCard(card: CardConfig.Slider) {
     val actions = Island.actions
     val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
     var value by remember(card.kind) {
         mutableFloatStateOf(if (card.kind == SliderKind.VOLUME) actions.volume() else actions.brightness())
     }
+    LaunchedEffect(card.kind) {
+        value = if (card.kind == SliderKind.VOLUME) actions.volume() else actions.brightness()
+    }
     val canWrite = card.kind == SliderKind.VOLUME || actions.canWriteSettings()
-    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(scheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(
             if (card.kind == SliderKind.VOLUME) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Brightness6, null,
-            tint = Color.White, modifier = Modifier.size(26.dp),
+            tint = scheme.primary, modifier = Modifier.size(24.dp),
         )
         Spacer(Modifier.width(10.dp))
         if (canWrite) {
@@ -191,12 +239,16 @@ private fun SliderCard(card: CardConfig.Slider) {
                     value = it
                     if (card.kind == SliderKind.VOLUME) actions.setVolume(it) else actions.setBrightness(it)
                 },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
+                colors = SliderDefaults.colors(
+                    thumbColor = scheme.primary,
+                    activeTrackColor = scheme.primary,
+                    inactiveTrackColor = scheme.onSurface.copy(alpha = 0.16f),
+                ),
                 modifier = Modifier.weight(1f),
             )
         } else {
             Text(
-                "Нужно разрешение «Изменение настроек» — нажмите", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                "Нужно разрешение «Изменение настроек» — нажмите", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f).clickable {
                     actions.startActivity(android.content.Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
                     Island.hub.collapse()
@@ -214,37 +266,73 @@ private fun SliderCard(card: CardConfig.Slider) {
 private fun ToggleButton(toggle: SliderToggle) {
     val actions = Island.actions
     val torchOn by actions.torchState.collectAsState()
+    val scheme = MaterialTheme.colorScheme
     var refresh by remember { mutableIntStateOf(0) }
-    val (icon: ImageVector, active: Boolean) = remember(toggle, refresh, torchOn) {
+    val (icon: ImageVector, stateKind: Int) = remember(toggle, refresh, torchOn) {
+        // stateKind: 0 = off, 1 = active primary, 2 = active secondary (vibrate)
         when (toggle) {
-            SliderToggle.AUTO_BRIGHTNESS -> Icons.Rounded.BrightnessAuto to actions.autoBrightness()
+            SliderToggle.AUTO_BRIGHTNESS -> Icons.Rounded.BrightnessAuto to if (actions.autoBrightness()) 1 else 0
             SliderToggle.RINGER_MODE -> when (actions.ringerMode()) {
-                AudioManager.RINGER_MODE_NORMAL -> Icons.Rounded.NotificationsActive to true
-                AudioManager.RINGER_MODE_VIBRATE -> Icons.Rounded.Vibration to true
-                else -> Icons.Rounded.NotificationsOff to false
+                AudioManager.RINGER_MODE_NORMAL -> Icons.Rounded.NotificationsActive to 1
+                AudioManager.RINGER_MODE_VIBRATE -> Icons.Rounded.Vibration to 2
+                else -> Icons.Rounded.NotificationsOff to 0
             }
-            SliderToggle.FLASHLIGHT -> Icons.Rounded.FlashlightOn to torchOn
-            SliderToggle.SCREENSHOT -> Icons.Rounded.Screenshot to false
-            SliderToggle.LOCK -> Icons.Rounded.Lock to false
-            SliderToggle.WIFI_PANEL -> Icons.Rounded.Wifi to false
-            SliderToggle.INTERNET_PANEL -> Icons.Rounded.Language to false
-            SliderToggle.VOLUME_PANEL -> Icons.AutoMirrored.Rounded.VolumeUp to false
-            SliderToggle.NONE -> Icons.Rounded.Lock to false
+            SliderToggle.FLASHLIGHT -> Icons.Rounded.FlashlightOn to if (torchOn) 1 else 0
+            SliderToggle.SCREENSHOT -> Icons.Rounded.Screenshot to 0
+            SliderToggle.LOCK -> Icons.Rounded.Lock to 0
+            SliderToggle.WIFI_PANEL -> Icons.Rounded.Wifi to 0
+            SliderToggle.INTERNET_PANEL -> Icons.Rounded.Language to 0
+            SliderToggle.VOLUME_PANEL -> Icons.AutoMirrored.Rounded.VolumeUp to 0
+            SliderToggle.NONE -> Icons.Rounded.Lock to 0
         }
     }
-    RoundButton(icon, if (active) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh, if (active) Color.Black else Color.White, 46.dp) {
-        when (toggle) {
-            SliderToggle.AUTO_BRIGHTNESS -> actions.toggleAutoBrightness()
-            SliderToggle.RINGER_MODE -> actions.cycleRingerMode()
-            SliderToggle.FLASHLIGHT -> actions.toggleTorch()
-            SliderToggle.SCREENSHOT -> { Island.hub.collapse(); actions.run(GestureAction.SCREENSHOT) }
-            SliderToggle.LOCK -> { Island.hub.collapse(); actions.run(GestureAction.LOCK) }
-            SliderToggle.WIFI_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_WIFI) }
-            SliderToggle.INTERNET_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) }
-            SliderToggle.VOLUME_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_VOLUME) }
-            SliderToggle.NONE -> Unit
+    val active = stateKind != 0
+    val corner by animateDpAsState(if (active) 14.dp else 23.dp, label = "tileCorner")
+    val bg = when (stateKind) {
+        1 -> scheme.primary
+        2 -> scheme.tertiaryContainer
+        else -> scheme.surfaceContainerHighest
+    }
+    val tint = when (stateKind) {
+        1 -> scheme.onPrimary
+        2 -> scheme.onTertiaryContainer
+        else -> Color.White
+    }
+    val desc = when (toggle) {
+        SliderToggle.AUTO_BRIGHTNESS -> "Автояркость"
+        SliderToggle.RINGER_MODE -> "Режим звука"
+        SliderToggle.FLASHLIGHT -> "Фонарик"
+        SliderToggle.SCREENSHOT -> "Скриншот"
+        SliderToggle.LOCK -> "Блокировка"
+        SliderToggle.WIFI_PANEL -> "Wi‑Fi"
+        SliderToggle.INTERNET_PANEL -> "Интернет"
+        SliderToggle.VOLUME_PANEL -> "Громкость"
+        SliderToggle.NONE -> null
+    }
+    Surface(
+        onClick = {
+            Island.actions.haptic()
+            when (toggle) {
+                SliderToggle.AUTO_BRIGHTNESS -> actions.toggleAutoBrightness()
+                SliderToggle.RINGER_MODE -> actions.cycleRingerMode()
+                SliderToggle.FLASHLIGHT -> actions.toggleTorch()
+                SliderToggle.SCREENSHOT -> { Island.hub.collapse(); actions.run(GestureAction.SCREENSHOT) }
+                SliderToggle.LOCK -> { Island.hub.collapse(); actions.run(GestureAction.LOCK) }
+                SliderToggle.WIFI_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_WIFI) }
+                SliderToggle.INTERNET_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) }
+                SliderToggle.VOLUME_PANEL -> { Island.hub.collapse(); actions.openPanel(Settings.Panel.ACTION_VOLUME) }
+                SliderToggle.NONE -> Unit
+            }
+            refresh++
+        },
+        shape = RoundedCornerShape(corner),
+        color = bg,
+        contentColor = tint,
+        modifier = Modifier.size(46.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, desc, modifier = Modifier.size(22.dp))
         }
-        refresh++
     }
 }
 
@@ -333,26 +421,39 @@ private fun WeatherBlock() {
 
 @Composable
 private fun TogglesRow(toggles: List<SliderToggle>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
         toggles.forEach { ToggleButton(it) }
     }
 }
 
-/** The next alarm from AlarmManager, tap opens the clock app (like Samsung's Now Bar). */
+/** The next alarm from AlarmManager, refreshed on open; tap opens the clock app. */
 @Composable
 private fun NextAlarmBlock() {
     val context = LocalContext.current
-    val next = remember { context.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock } ?: return
-    val time = remember(next) { java.text.SimpleDateFormat("EEE, HH:mm", java.util.Locale.forLanguageTag("ru")).format(java.util.Date(next.triggerTime)) }
+    var next by remember { mutableStateOf(context.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock) }
+    LaunchedEffect(Unit) {
+        next = context.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
+    }
+    val alarm = next ?: return
+    val time = remember(alarm.triggerTime) {
+        java.text.SimpleDateFormat("EEE, HH:mm", java.util.Locale.forLanguageTag("ru")).format(java.util.Date(alarm.triggerTime))
+    }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable { Island.actions.send(next.showIntent); Island.hub.collapse() }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable { Island.actions.send(alarm.showIntent); Island.hub.collapse() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Alarm, "Будильник", tint = Color.White)
+        Icon(Icons.Rounded.Alarm, "Будильник", tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(12.dp))
-        Text("Будильник · $time", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+        Text("Будильник · $time", color = Color.White, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"))
     }
 }
 

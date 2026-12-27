@@ -141,7 +141,7 @@ data class Settings(
     val collapsedVisible: Boolean = true,
     // Event pills: the block width, how far icon / value sit from its edges, text size, and
     // which events show without the words underneath (one row only).
-    val eventWidthDp: Int = 140,
+    val eventWidthDp: Int = 280,
     val eventInsetDp: Int = 14,
     val eventTextSp: Int = 14,
     val eventNoCaption: Set<EventType> = emptySet(),

@@ -194,7 +194,7 @@ class IslandService : AccessibilityService() {
     private fun onOutsideTouch() {
         val s = Island.hub.state.value
         when {
-            s.replying -> Unit
+            s.replying -> Island.hub.setReplying(false)
             s.expanded -> Island.hub.collapse()
             s.bannerExpanded -> Island.hub.setBannerExpanded(false)
         }

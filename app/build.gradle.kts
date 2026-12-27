@@ -12,8 +12,8 @@ android {
         applicationId = "app.dynamiccloud"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.18"
+        versionCode = 19
+        versionName = "0.19"
         // Xiaomi 13 Ultra is arm64; other ABIs only make the APK bigger.
         ndk { abiFilters += "arm64-v8a" }
     }

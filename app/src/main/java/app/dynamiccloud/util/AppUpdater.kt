@@ -78,6 +78,10 @@ object AppUpdater {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state
 
+    fun reset() {
+        _state.value = UpdateState.Idle
+    }
+
     private fun openWithRedirects(url: String, accept: String, userAgent: String, maxHops: Int = 5): HttpURLConnection {
         var currentUrl = url
         var connection = openConnection(currentUrl, accept, userAgent)
@@ -156,7 +160,7 @@ object AppUpdater {
                 }
             } catch (e: Exception) {
                 val msg = when (e) {
-                    is java.net.UnknownHostException -> "Нет соединения с GitHub"
+                    is java.net.UnknownHostException -> "Нет соединения с GitHub (проверьте доступ к сети в «О приложении»)"
                     is java.net.SocketTimeoutException -> "Превышено время ожидания GitHub"
                     else -> "Ошибка сети: ${e.message ?: e.javaClass.simpleName}"
                 }

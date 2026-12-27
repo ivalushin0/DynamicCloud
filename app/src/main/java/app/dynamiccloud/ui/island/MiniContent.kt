@@ -114,8 +114,14 @@ val MiniText = 14.sp
 
 @Composable
 fun MiniContent(live: Live, gap: Dp, h: Dp) {
-    if (live is EventLive && live.type == EventType.CHARGING_ON && !live.subtitle.isNullOrEmpty()) {
-        ChargingPill(live, h)
+    if (live is EventLive && (
+            live.type == EventType.CHARGING_ON ||
+                live.type == EventType.CHARGING_OFF ||
+                live.type == EventType.BATTERY_LOW ||
+                live.type == EventType.BATTERY_FULL
+            )
+    ) {
+        PowerPill(live, h)
         return
     }
     // Events with words: icon and value beside the camera, the words on a line underneath.
@@ -170,65 +176,77 @@ fun SymmetricRow(gap: Dp, h: Dp, left: @Composable () -> Unit, right: @Composabl
 }
 
 /**
- * An event (charger, ringer, Do not disturb…). With a value (charge, on / off) the capsule drops
- * into an even near-square block: icon left of the camera, value right of it, the words on their
- * own line(s) underneath. Without a value (vibration, Wi-Fi, USB) it stays one line, like iPhone:
- * icon left of the camera, the words right of it, so nothing is left empty.
+ * System event pill (DND, Wi-Fi, ringer mode, VPN, power save, airplane, Bluetooth watch…):
+ * - When caption is hidden ([s.eventNoCaption]): compact 1-line camera pill (icon + value).
+ * - Otherwise: clean Material 3 Expressive drop card below the camera with a 9-sided Cookie
+ *   tonal badge, single crisp title, and tonal status chip — zero sharp corners or empty voids.
  */
 @Composable
 private fun EventPill(e: EventLive, gap: Dp, h: Dp) {
     val s = app.dynamiccloud.Island.settings.state.collectAsState().value
-    val textSize = s.eventTextSp.sp
-    // Warnings (low battery) say it in their colour too, not only with the icon.
-    val titleColor = if (e.type == EventType.BATTERY_LOW) Color(e.color) else Color.White
+    val tint = Color(e.color)
     val glyph = when {
         e.type != EventType.RINGER_MODE -> e.type.icon()
         e.value == "Тихо" -> Icons.Rounded.NotificationsOff
         e.value == "Звук" -> Icons.AutoMirrored.Rounded.VolumeUp
         else -> e.type.icon()
     }
-    val icon = @Composable { Icon(glyph, null, tint = Color(e.color), modifier = Modifier.size(MiniIcon)) }
-    if (e.value.isEmpty()) {
-        SymmetricRow(gap, h, icon) {
-            Text(
-                e.title, color = titleColor, fontSize = MiniText, fontWeight = FontWeight.Medium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp),
-            )
-        }
-        return
-    }
-    // The width drives everything: the black block, where icon and value sit, the words' field.
-    val width = maxOf(s.eventWidthDp.dp, gap + 48.dp)
-    Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Icon and value pushed out to the corners of the block (camera in between), lined up
-        // with the words below, so the square looks filled instead of hugging the camera.
-        Row(Modifier.fillMaxWidth().height(h).padding(horizontal = s.eventInsetDp.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).popIn(0, from = 0.3f), contentAlignment = Alignment.CenterStart) { icon() }
-            Spacer(Modifier.width(gap))
-            Box(Modifier.weight(1f).popIn(50), contentAlignment = Alignment.CenterEnd) {
+    if (e.type in s.eventNoCaption && e.value.isNotEmpty()) {
+        SymmetricRow(
+            gap,
+            h,
+            { Icon(glyph, null, tint = tint, modifier = Modifier.size(MiniIcon)) },
+            {
                 Text(
-                    e.value, color = Color(e.color), fontSize = textSize, fontWeight = FontWeight.Medium, maxLines = 1,
+                    e.value,
+                    color = tint,
+                    fontSize = MiniText,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            },
+        )
+        return
+    }
+    val width = s.eventWidthDp.dp.coerceIn(240.dp, 340.dp)
+    Box(Modifier.width(width).padding(top = h + 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.popIn(40, from = 0.5f)) { ShapedIcon(glyph, tint, 40.dp) }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                e.title,
+                color = if (e.type == EventType.BATTERY_LOW) tint else Color.White,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).popIn(90, from = 0.92f, rise = 4.dp),
+            )
+            if (e.value.isNotEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .popIn(140, from = 0.7f)
+                        .clip(CircleShape)
+                        .background(tint.copy(alpha = 0.20f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        e.value,
+                        color = tint,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
         }
-        if (e.type in s.eventNoCaption) return@Column
-        Text(
-            e.title,
-            color = titleColor,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = textSize,
-                fontWeight = FontWeight.Medium,
-                lineHeight = textSize * 1.3f,
-                lineBreak = androidx.compose.ui.text.style.LineBreak.Heading,
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            // Long single words wrap between words only, never mid-word.
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().popIn(100, from = 0.85f, rise = 8.dp)
-                .padding(start = s.eventInsetDp.dp.coerceAtMost(14.dp), end = s.eventInsetDp.dp.coerceAtMost(14.dp), top = 2.dp, bottom = 12.dp),
-        )
     }
 }
 
@@ -334,26 +352,42 @@ private fun Left(live: Live, h: Dp) {
 @Composable
 private fun Right(live: Live, h: Dp) {
     val fs = MiniText
+    val numStyle = MaterialTheme.typography.labelLarge.copy(fontSize = fs, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     when (live) {
-        is MediaLive -> AudioBars(live.isPlaying, coverTone(live.color, 0.78f) ?: Color.White, Modifier.height(12.dp), barWidth = 2.dp)
+        is MediaLive -> {
+            val s = app.dynamiccloud.Island.settings.state.collectAsState().value
+            val barColor = when {
+                s.playerBackground == app.dynamiccloud.core.PlayerBackground.SYSTEM -> MaterialTheme.colorScheme.primary
+                s.useCoverColors && s.playerBackground != app.dynamiccloud.core.PlayerBackground.NONE -> coverTone(live.color, 0.78f) ?: Color.White
+                else -> MaterialTheme.colorScheme.primary
+            }
+            AudioBars(live.isPlaying, barColor, Modifier.height(12.dp), barWidth = 2.dp)
+        }
 
         is TimerLive -> {
             val now = rememberTicker()
+            val label = if (live.ringing) {
+                Regex("""\b\d{1,2}:\d{2}\b""").find(live.text)?.value ?: "Будильник"
+            } else {
+                timerText(live, now)
+            }
             Text(
-                if (live.ringing) "Будильник" else timerText(live, now),
-                color = if (live.ringing) alarmTint() else Color(DefaultAlarmColor), fontSize = fs, fontWeight = FontWeight.Medium, maxLines = 1,
+                label,
+                color = if (live.ringing) alarmTint() else Color(DefaultAlarmColor),
+                style = numStyle,
+                maxLines = 1,
             )
         }
         is app.dynamiccloud.core.RecordingLive -> {
             val now = rememberTicker()
-            Text(if (live.startedAt > 0) formatDuration(now - live.startedAt) else "", color = Red, fontSize = fs, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(if (live.startedAt > 0) formatDuration(now - live.startedAt) else "", color = Red, style = numStyle, maxLines = 1)
         }
         is app.dynamiccloud.core.HotspotLive -> Unit
         is LiveUpdateLive -> {
             val now = rememberTicker()
             val value = if (live.navigation) live.chip ?: live.title.take(12) else liveUpdateValue(live, now)
             if (value.isNotEmpty()) {
-                Text(value, color = Color(live.color), fontSize = fs, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
+                Text(value, color = Color(live.color), style = numStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
             }
         }
         // The ring around the app icon already shows the progress, no numbers here.
@@ -361,14 +395,16 @@ private fun Right(live: Live, h: Dp) {
         is FlashlightLive -> Text("Вкл", color = Amber, fontSize = fs, fontWeight = FontWeight.Medium)
         is LockLive -> Unit
         is EventLive -> Text(
-            live.value.ifEmpty { live.title }, color = Color(live.color), fontSize = fs, fontWeight = FontWeight.Medium,
+            live.value.ifEmpty { live.title }, color = Color(live.color), style = numStyle,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp),
         )
         // With an avatar on the left, the app icon tells where it came from.
         is NotificationLive -> if (live.avatar != null) AppIcon(live.pkg, MiniIcon)
         is CallLive -> {
             val now = rememberTicker()
-            Text(if (live.startedAt > 0) formatDuration(now - live.startedAt) else "", color = Green, fontSize = fs, fontWeight = FontWeight.Medium, maxLines = 1)
+            val text = if (live.startedAt > 0L) formatDuration(now - live.startedAt)
+            else live.subtitle.takeIf { it.isNotBlank() } ?: "Вызов"
+            Text(text, color = Green, style = numStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
         }
         is PrivacyLive -> Unit
     }
@@ -511,13 +547,21 @@ private fun DevicePill(e: EventLive, h: Dp) {
     )
 }
 
-/** Fast-charging pill with live wattage and time-to-full (Pixel Adaptive Charging style). */
+/** Unified Material 3 Expressive power & battery pill (charging, unplugged, full, low battery). */
 @Composable
-private fun ChargingPill(e: EventLive, h: Dp) {
+private fun PowerPill(e: EventLive, h: Dp) {
+    val label = e.subtitle?.takeIf { it.isNotBlank() } ?: when (e.type) {
+        EventType.CHARGING_ON -> "Питание подключено"
+        EventType.CHARGING_OFF -> "Отключено от сети"
+        EventType.BATTERY_FULL -> "Батарея заряжена"
+        EventType.BATTERY_LOW -> "Подключите зарядку"
+        else -> ""
+    }
+    val glyph = if (e.type == EventType.CHARGING_ON) Icons.Rounded.Bolt else e.type.icon()
     WideDropPill(
         h,
-        leading = { ShapedIcon(Icons.Rounded.Bolt, Color(e.color), 44.dp) },
-        label = e.subtitle.orEmpty(),
+        leading = { ShapedIcon(glyph, Color(e.color), 44.dp) },
+        label = label,
         title = e.title,
         trailing = { e.progress?.let { LevelRing(it, Color(e.color)) } },
     )

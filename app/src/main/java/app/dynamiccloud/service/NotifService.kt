@@ -117,8 +117,8 @@ class NotifService : NotificationListenerService() {
         val e = n.extras
         val caller = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().ifEmpty { appLabel(sbn.packageName) }
         val subtitle = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val startedAt = if (e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0L) n.`when`
-            else (hub.state.value.lives[sbn.key] as? CallLive)?.startedAt ?: sbn.postTime
+        // Only count call duration once Android shows the chronometer (call answered, not dialing or on hold).
+        val startedAt = if (e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0L) n.`when` else 0L
         return CallLive(
             key = sbn.key,
             pkg = sbn.packageName,

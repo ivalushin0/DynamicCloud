@@ -38,9 +38,7 @@ fun AppearanceScreen(back: () -> Unit) {
             TextButton(onClick = { editSettings { it.copy(offsetX = 0, offsetY = 0, extraWidth = 0, extraHeight = 0) } }, modifier = Modifier.padding(start = 8.dp)) { Text("Сбросить подгонку") }
         }
         Section("Плашки событий") {
-            SliderRow("Ширина, dp", s.eventWidthDp.toFloat(), 100f..320f) { v -> editSettings { it.copy(eventWidthDp = v.toInt()) }; Preview.events() }
-            SliderRow("Значки от краёв, dp", s.eventInsetDp.toFloat(), 4f..40f) { v -> editSettings { it.copy(eventInsetDp = v.toInt()) }; Preview.events() }
-            SliderRow("Размер текста, sp", s.eventTextSp.toFloat(), 11f..18f, steps = 6) { v -> editSettings { it.copy(eventTextSp = v.toInt()) }; Preview.events() }
+            SliderRow("Ширина, dp", s.eventWidthDp.toFloat().coerceIn(240f, 340f), 240f..340f) { v -> editSettings { it.copy(eventWidthDp = v.toInt()) }; Preview.events() }
             TextButton(onClick = { Preview.events() }, modifier = Modifier.padding(start = 8.dp)) { Text("Показать примеры") }
         }
         Section("Мини-капсула") {

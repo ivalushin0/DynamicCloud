@@ -39,8 +39,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -208,8 +210,13 @@ private fun Capsule(state: IslandState, s: Settings, gap: Dp, h: Dp, wideW: Dp) 
     // corner setting. The cap moves smoothly between the two.
     val wideDrop = mode == IslandMode.MINI && (
         (state.primary as? EventLive)?.let {
-            it.type == EventType.HEADPHONES_ON || it.type == EventType.HEADPHONES_OFF ||
-                (it.type == EventType.CHARGING_ON && !it.subtitle.isNullOrEmpty())
+            it.type == EventType.HEADPHONES_ON ||
+                it.type == EventType.HEADPHONES_OFF ||
+                it.type == EventType.CHARGING_ON ||
+                it.type == EventType.CHARGING_OFF ||
+                it.type == EventType.BATTERY_LOW ||
+                it.type == EventType.BATTERY_FULL ||
+                (it.title.isNotEmpty() && (it.type !in s.eventNoCaption || it.value.isEmpty()))
         } == true ||
             (state.primary as? ProgressLive)?.kind == app.dynamiccloud.core.ProgressKind.TRANSFER
         )
@@ -362,6 +369,20 @@ private fun capsuleGestures(state: IslandState, s: Settings): Modifier = Modifie
             onHorizontalDrag = { _, d -> total += d },
         )
     }
+    .pointerInput(state.event?.type) {
+        if (state.event == null) return@pointerInput
+        var totalY = 0f
+        detectVerticalDragGestures(
+            onDragStart = { totalY = 0f },
+            onDragEnd = {
+                if (totalY < -28.dp.toPx()) {
+                    Island.actions.haptic()
+                    Island.hub.clearEvent()
+                }
+            },
+            onVerticalDrag = { _, d -> totalY += d },
+        )
+    }
 
 /**
  * Tap / long press on the capsule. With an activity: one opens it in the capsule, the other opens
@@ -449,15 +470,25 @@ private fun Expanded(live: Live?, s: Settings, gap: Dp, h: Dp, width: Dp) {
     // The strip beside the camera stays empty in camera mode; cards draw their background under it.
     // Content starts below the whole camera row, so nothing can touch the hole.
     val inset = if (s.mode == CapsuleMode.CAMERA) h + 6.dp else 8.dp
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val pullY by animateDpAsState(
+        with(LocalDensity.current) { (dragY * 0.35f).coerceIn(-24.dp.toPx(), 0f).toDp() },
+        islandSpring(s),
+        label = "pullY",
+    )
     Box(
         Modifier
             .width(width)
+            .offset(y = pullY)
             .pointerInput(Unit) {
-                var total = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (total < -48.dp.toPx()) Island.hub.collapse() },
-                    onVerticalDrag = { _, d -> total += d },
+                    onDragStart = { dragY = 0f },
+                    onDragEnd = {
+                        if (dragY < -36.dp.toPx()) Island.hub.collapse()
+                        dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f },
+                    onVerticalDrag = { _, d -> dragY = (dragY + d).coerceAtMost(0f) },
                 )
             }
             .animateContentSize(sizeSpring(s)),
